@@ -215,11 +215,18 @@ static UniValue generateBlocks(ChainstateManager& chainman, node::BlockTemplateM
     while (nGenerate > 0 && !chainman.m_interrupt) {
         auto block_template{block_template_manager.CreateNewTemplate({.coinbase_output_script = coinbase_output_script})};
 
-        // Bitcoin Qnics: a random extra nonce in the coinbase, so that several
-        // generatetoaddress calls running at once (one per CPU thread) search
-        // different blocks instead of repeating each other's nonces.
+        // Bitcoin Qnics: in the RandomX era a random extra nonce in the coinbase,
+        // so that several generatetoaddress calls running at once (one per CPU
+        // thread) search different blocks instead of repeating each other's
+        // nonces. (SHA-256d blocks stay deterministic, as the regtest tests expect.)
         CBlock block{block_template->block};
+        bool rx_era{false};
         {
+            LOCK(cs_main);
+            const CBlockIndex* prev{chainman.m_blockman.LookupBlockIndex(block.hashPrevBlock)};
+            rx_era = prev && chainman.GetConsensus().BTQRandomXActive(prev->nHeight + 1);
+        }
+        if (rx_era) {
             CMutableTransaction coinbase{*block.vtx[0]};
             std::vector<unsigned char> extra_nonce(8);
             GetStrongRandBytes(extra_nonce);
