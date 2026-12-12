@@ -149,6 +149,18 @@ BOOST_AUTO_TEST_CASE(randomx_vendored_library_vector)
     BOOST_CHECK(h1 == BTQRandomXHash(seed_a, header));
     BOOST_CHECK(h1 != BTQRandomXHash(seed_b, header));
     BOOST_CHECK(h1 != header.GetHash());
+
+    // The miner's full mode (2 GiB dataset) gives exactly the validation hash;
+    // without the memory it falls back to light mode, same result.
+    for (uint32_t nonce : {42u, 43u, 1000000u}) {
+        header.nNonce = nonce;
+        BOOST_CHECK(BTQRandomXMiningHash(seed_a, header) == BTQRandomXHash(seed_a, header));
+    }
+    header.nNonce = 42;
+    BOOST_CHECK(BTQRandomXMiningHash(seed_b, header) == BTQRandomXHash(seed_b, header)); // new key: dataset rebuilt
+    BTQRandomXSetMiningFullMem(false);
+    BOOST_CHECK(BTQRandomXMiningHash(seed_a, header) == h1);
+    BTQRandomXSetMiningFullMem(true);
 }
 
 BOOST_AUTO_TEST_CASE(randomx_difficulty_and_seed)

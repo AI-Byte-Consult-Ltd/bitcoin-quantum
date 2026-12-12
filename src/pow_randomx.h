@@ -24,11 +24,11 @@ namespace Consensus { struct Params; }
  * (which knows the height) then requires RandomX from the switch height and
  * SHA-256d below it, whatever the bit says.
  */
-static constexpr int32_t BTQ_RANDOMX_VERSION_BIT{1 << 27};
+inline constexpr int32_t BTQ_RANDOMX_VERSION_BIT{1 << 27};
 
 /** Seed epochs of 2048 blocks, lagging 64 blocks (as in Monero). */
-static constexpr int BTQ_RANDOMX_EPOCH{2048};
-static constexpr int BTQ_RANDOMX_EPOCH_LAG{64};
+inline constexpr int BTQ_RANDOMX_EPOCH{2048};
+inline constexpr int BTQ_RANDOMX_EPOCH_LAG{64};
 
 inline bool BTQUsesRandomX(int32_t version) { return (version & BTQ_RANDOMX_VERSION_BIT) != 0; }
 
@@ -43,5 +43,13 @@ uint256 BTQRandomXHash(const uint256& seed, const CBlockHeader& header);
 
 /** nBits must be a valid target not above powLimitRandomX, and the RandomX hash at most that target. */
 bool BTQCheckRandomXPoW(const uint256& seed, const CBlockHeader& header, const Consensus::Params& params);
+
+/**
+ * The same hash for the miner, in RandomX full mode (2 GiB dataset, much faster
+ * per try) when it is on and the memory is available, otherwise light mode.
+ * The result is identical; blocks are always validated in light mode.
+ */
+uint256 BTQRandomXMiningHash(const uint256& seed, const CBlockHeader& header);
+void BTQRandomXSetMiningFullMem(bool on);
 
 #endif // BITCOIN_POW_RANDOMX_H
