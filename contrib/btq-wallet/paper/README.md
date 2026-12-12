@@ -40,3 +40,12 @@ Adding an animal: write its folds in `origami/models.js` (simple straight folds,
 `fold(model, pointThatMoves, lineA, lineB, {dir, layers, label})`), its colour and
 face in `origami/gen.js`, rebuild and run the tests. The virtual fold previews are
 written to the temp directory.
+
+## Inside the web wallet
+
+The web wallet has a «Напечатать оригами-кошелёк» button (after the password):
+it opens an empty tab with this page and the wallet's own key, network fixed,
+no «new key». The node serves only a fixed file list and forbids inline scripts,
+so the page travels inside `web/app.js`: after changing `paper.js`, `paper.html`,
+`qr.js` or the animals, run `./embed.sh` (and `./build.sh` for the single file).
+Browser test against a regtest node: `node ../test-origami-print.js PORT`.
