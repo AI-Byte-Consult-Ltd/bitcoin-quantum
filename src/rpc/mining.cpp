@@ -179,8 +179,12 @@ static bool GenerateBlock(ChainstateManager& chainman, CBlock&& block, uint64_t&
         const CBlockIndex* prev{chainman.m_blockman.LookupBlockIndex(block.hashPrevBlock)};
         if (prev && consensus.BTQRandomXActive(prev->nHeight + 1)) rx_seed = BTQRandomXSeed(prev, consensus);
     }
+    // The search runs in RandomX full mode when available (same hash, faster);
+    // ProcessNewBlock then validates the found block in light mode as always.
+    const auto rx_target{rx_seed ? DeriveTarget(block.nBits, consensus.powLimitRandomX) : std::nullopt};
     const auto pow_ok{[&] {
-        return rx_seed ? BTQCheckRandomXPoW(*rx_seed, block, consensus) : CheckProofOfWork(block.GetHash(), block.nBits, consensus);
+        if (!rx_seed) return CheckProofOfWork(block.GetHash(), block.nBits, consensus);
+        return rx_target && UintToArith256(BTQRandomXMiningHash(*rx_seed, block)) <= *rx_target;
     }};
 
     while (max_tries > 0 && block.nNonce < std::numeric_limits<uint32_t>::max() && !pow_ok() && !chainman.m_interrupt) {
@@ -211,8 +215,20 @@ static UniValue generateBlocks(ChainstateManager& chainman, node::BlockTemplateM
     while (nGenerate > 0 && !chainman.m_interrupt) {
         auto block_template{block_template_manager.CreateNewTemplate({.coinbase_output_script = coinbase_output_script})};
 
+        // Bitcoin Qnics: a random extra nonce in the coinbase, so that several
+        // generatetoaddress calls running at once (one per CPU thread) search
+        // different blocks instead of repeating each other's nonces.
+        CBlock block{block_template->block};
+        {
+            CMutableTransaction coinbase{*block.vtx[0]};
+            std::vector<unsigned char> extra_nonce(8);
+            GetStrongRandBytes(extra_nonce);
+            coinbase.vin[0].scriptSig << extra_nonce;
+            block.vtx[0] = MakeTransactionRef(std::move(coinbase));
+        }
+
         std::shared_ptr<const CBlock> block_out;
-        if (!GenerateBlock(chainman, CBlock{block_template->block}, nMaxTries, block_out, /*process_new_block=*/true)) {
+        if (!GenerateBlock(chainman, std::move(block), nMaxTries, block_out, /*process_new_block=*/true)) {
             break;
         }
 

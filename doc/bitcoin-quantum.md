@@ -32,8 +32,11 @@ Built and covered by tests (`src/test/btq_fork_tests.cpp`,
       switch height the bit and a valid RandomX hash are required, below it SHA-256d is
       required whatever the bit says. At the switch block the difficulty resets to
       `powLimitRandomX` (mainnet `000fff…`, ~4096 hashes) and only RandomX blocks count in
-      the per-block adjustment. Validation and `generatetoaddress` use RandomX light mode
-      (256 MiB per key, two keys cached). Mainnet height: **979 650** (owner's choice 2026-12-12).
+      the per-block adjustment. Validation uses RandomX light mode (256 MiB per key, two
+      keys cached). `generatetoaddress` searches in full mode (2 GiB dataset built once per
+      key on all cores, ~8× more tries per thread; `-btqminefullmem=0` or too little memory
+      → light mode, same hash) and puts 8 random bytes at the end of the coinbase
+      scriptSig, so parallel calls (one per thread) never repeat each other's work. Mainnet height: **979 650** (owner's choice 2026-12-12).
       Regtest: `-btqrandomxheight=<n>`. Tests: `btq_fork_tests` (upstream RandomX test
       vector, difficulty reset, seed epochs), `test/functional/feature_btq_randomx.py`.
       Limits: a farm of ordinary servers or a botnet is still stronger than one home PC;

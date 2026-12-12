@@ -86,6 +86,14 @@ class BTQRandomXTest(BitcoinTestFramework):
         self.generatetoaddress(node, 3, addr)
         assert_equal(other.getblockcount(), height + 3)
 
+        self.log.info("Each generatetoaddress call mines its own block: a random extra nonce in the coinbase")
+        sigs = set()
+        for h in range(height + 1, height + 4):
+            cb = node.getblock(node.getblockhash(h), 2)["tx"][0]["vin"][0]["coinbase"]
+            assert_equal(cb[-18:-16], "08")  # last push: 8 random bytes
+            sigs.add(cb[-16:])
+        assert_equal(len(sigs), 3)
+
 
 if __name__ == '__main__':
     BTQRandomXTest(__file__).main()
