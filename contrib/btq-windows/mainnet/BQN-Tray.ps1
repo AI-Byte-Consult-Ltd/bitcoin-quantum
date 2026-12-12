@@ -101,6 +101,9 @@ $miWallet = $menu.Items.Add("Open wallet")
 $miExplorer = $menu.Items.Add("Open explorer")
 $miMining = $menu.Items.Add("Pause mining")
 $miLog = $menu.Items.Add("Show log")
+$miNotify = New-Object System.Windows.Forms.ToolStripMenuItem("Reward notifications")
+$miNotify.CheckOnClick = $true
+[void]$menu.Items.Add($miNotify)
 [void]$menu.Items.Add("-")
 $miStopAll = $menu.Items.Add("Stop everything")
 $miExit = $menu.Items.Add("Exit tray (keep running)")
@@ -110,6 +113,18 @@ $script:paused = $false
 $script:lastHeight = $null
 $script:found = 0
 $script:servicesStarted = $false
+
+# Settings kept next to this script: notify = show a balloon when this computer earns a block reward (default off).
+$settingsFile = Join-Path $here "bqn-tray-settings.json"
+$script:notify = $false       # off by default; can be turned on in the menu
+if (Test-Path $settingsFile) {
+    try { $s = Get-Content $settingsFile -Raw | ConvertFrom-Json; if ($null -ne $s.notify) { $script:notify = [bool]$s.notify } } catch { }
+}
+$miNotify.Checked = $script:notify
+$miNotify.add_CheckedChanged({
+    $script:notify = $miNotify.Checked
+    @{ notify = $script:notify } | ConvertTo-Json | Set-Content -Encoding UTF8 $settingsFile
+})
 
 $miWallet.add_Click({ Start-Process $walletUrl })
 $miExplorer.add_Click({ Start-Process $publicExplorer })
@@ -151,9 +166,14 @@ function Refresh {
         $our = Our-Script
         for ($i = $script:lastHeight + 1; $i -le $h; $i++) {
             $b = BqnCli @("getblock", (BqnCli @("getblockhash", "$i")), "2")
-            if ($b -and $our -and (($b | ConvertFrom-Json).tx[0].vout | Where-Object { $_.scriptPubKey.hex -eq $our })) {
+            $paid = if ($b -and $our) { @(($b | ConvertFrom-Json).tx[0].vout | Where-Object { $_.scriptPubKey.hex -eq $our }) } else { @() }
+            if ($paid.Count -gt 0) {
                 $script:found++
-                $tray.ShowBalloonTip(5000, "Bitcoin Qnics", "Block $i found by this computer.", [System.Windows.Forms.ToolTipIcon]::Info)
+                $reward = ($paid | Measure-Object -Property value -Sum).Sum     # block reward + fees to our address
+                if ($script:notify) {
+                    $text = "+{0} Bitcoin Qnics in block {1} (spendable after 100 blocks)" -f ([decimal]$reward).ToString("0.########", [Globalization.CultureInfo]::InvariantCulture), $i
+                    $tray.ShowBalloonTip(5000, "Reward received", $text, [System.Windows.Forms.ToolTipIcon]::Info)
+                }
             }
         }
     }
