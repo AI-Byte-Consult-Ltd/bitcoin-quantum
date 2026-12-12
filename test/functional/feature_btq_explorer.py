@@ -71,6 +71,18 @@ class BTQExplorerTest(BitcoinTestFramework):
             code, page = self.get("/")
             assert_equal(code, 200)
             assert "BQN Explorer" in page and "not affiliated with Bitcoin Core" in page
+            assert 'href="/favicon.ico"' in page and 'href="/favicon.svg"' in page
+
+            self.log.info("Favicon and logo files")
+            for path, ctype, magic in (("/favicon.ico", "image/x-icon", b"\x00\x00\x01\x00"),
+                                       ("/favicon.svg", "image/svg+xml", b"<svg"),
+                                       ("/favicon-32.png", "image/png", b"\x89PNG"),
+                                       ("/apple-touch-icon.png", "image/png", b"\x89PNG"),
+                                       ("/icon-192.png", "image/png", b"\x89PNG")):
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}", timeout=30) as r:
+                    assert_equal(r.status, 200)
+                    assert_equal(r.headers["Content-Type"], ctype)
+                    assert r.read().startswith(magic)
             code, page = self.get("/block/1")
             assert_equal(code, 200)
             block = node.getblock(node.getblockhash(1))
