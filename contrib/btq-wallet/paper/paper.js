@@ -269,6 +269,7 @@
   function render() {
     const out = $('pages'); out.textContent = '';
     $('print').disabled = !(current && model);
+    if (current) $('addr').textContent = current.address;
     if (!current || !model) return;
     const one = $('sheets').value === '1';
     out.appendChild(sheetSVG(model, current, one));
@@ -295,5 +296,21 @@
   // exported for tests
   window.BTQPaper = { toWords, fromWords, quantumAddress, segwitAddress, publicKey: (s) => publicKey(s), makeKey, setModel: (i) => { model = window.BTQ_ORIGAMI[i]; render(); }, setSheets: (n) => { $('sheets').value = String(n); render(); }, setColor: (c) => { $('color').value = c; render(); }, setKey: async (h) => { current = await makeKey(unhex(h)); render(); } };
 
-  loadWasm().then(() => { thumbs(); $('status').textContent = ''; }).catch((e) => { $('status').textContent = 'Ошибка: ' + e.message; });
+  // Opened from the web wallet ("Напечатать оригами-кошелёк"): the wallet hands over its
+  // own key once, in memory; nothing is stored or sent.
+  async function preset() {
+    const d = window.BTQ_PRESET; window.BTQ_PRESET = null;
+    if (!d || !/^[0-9a-f]{64}$/.test(d.key || '')) return;
+    const net = $('net');
+    if (![...net.options].some((o) => o.value === d.hrp)) { const o = document.createElement('option'); o.value = d.hrp; o.textContent = d.hrp; net.appendChild(o); }
+    net.value = d.hrp; net.disabled = true;
+    current = await makeKey(unhex(d.key)); d.key = '';
+    $('newKey').parentElement.style.display = 'none';
+    $('keyText').style.display = 'none'; $('useKey').style.display = 'none';
+    $('keyText').previousElementSibling.style.display = 'none';
+    $('keyInfo').textContent = 'Это ключ вашего кошелька. После печати закройте эту вкладку, чтобы ключ исчез из памяти.';
+    render();
+  }
+
+  loadWasm().then(async () => { thumbs(); await preset(); $('status').textContent = ''; }).catch((e) => { $('status').textContent = 'Ошибка: ' + e.message; });
 })();
