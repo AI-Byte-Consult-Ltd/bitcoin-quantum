@@ -110,3 +110,13 @@ over outbound HTTPS only, without opening the P2P port to anyone:
 
 The token lives in a file on the laptop (never in git); the server can hold only its SHA-256 (`--token-sha256`). Test:
 `test/functional/feature_btq_relay.py`.
+
+## Logo and favicon
+
+`logo/bqn-logo.svg` is the Bitcoin Qnics logo (own design: a hexagon shield with
+a lattice inside, for the lattice-based ML-DSA signatures). The explorer serves it
+without extra files: the SVG, `favicon.ico` (16/32/48 px) and PNG icons are
+embedded in `btq_explorer.py` between the `# --- icons (generated ...)` markers,
+at `/favicon.ico`, `/favicon.svg`, `/favicon-32.png`, `/apple-touch-icon.png`
+and `/icon-192.png`. To change the logo, replace the SVG, render the PNG sizes
+and regenerate that block.
